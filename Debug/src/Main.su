@@ -1,0 +1,7 @@
+Main.c:46:5:main	24	static
+Main.c:87:6:vDataLogTask	16	static
+Main.c:109:6:vControlTask	16	static
+Main.c:129:6:vDataRxedTask	16	static
+Main.c:153:6:vDataTxedTask	16	static
+Main.c:179:6:vApplicationMallocFailedHook	8	static
+Main.c:183:6:vApplicationStackOverflowHook	16	static

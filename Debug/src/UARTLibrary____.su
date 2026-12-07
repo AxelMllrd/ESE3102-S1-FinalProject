@@ -1,0 +1,7 @@
+core_cm0.h:515:22:NVIC_EnableIRQ	16	static
+core_cm0.h:582:22:NVIC_SetPriority	24	static
+UARTLibrary____.c:20:6:UART_ConfigUART	8	static
+UARTLibrary____.c:71:6:UART_InitDataTrans	32	static
+UARTLibrary____.c:107:10:UART_ReLoadTxFIFO	16	static
+UARTLibrary____.c:136:22:UART_GrabRxedData	16	static
+UARTLibrary____.c:143:6:UART_IRQHandler	40	static

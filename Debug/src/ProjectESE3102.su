@@ -1,0 +1,7 @@
+ProjectESE3102.c:51:5:main	32	static
+ProjectESE3102.c:98:6:vDataRxedTask	48	static
+ProjectESE3102.c:132:6:vDataTxedTask	24	static
+ProjectESE3102.c:168:6:vDataLogTask	64	static
+ProjectESE3102.c:229:6:vControlTask	72	static
+ProjectESE3102.c:267:6:vApplicationMallocFailedHook	8	static
+ProjectESE3102.c:271:6:vApplicationStackOverflowHook	16	static

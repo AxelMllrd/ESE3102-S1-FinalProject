@@ -1,0 +1,2 @@
+ADCLibrary.c:8:6:ConfigADC	8	static
+ADCLibrary.c:32:7:grabAnADConversion	16	static

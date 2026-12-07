@@ -1,0 +1,5 @@
+core_cm0.h:515:22:NVIC_EnableIRQ	16	static
+core_cm0.h:582:22:NVIC_SetPriority	24	static
+SPILibrary.c:61:6:ConfigSPI	8	static
+SPILibrary.c:115:13:initSPITrans	40	static
+SPILibrary.c:184:6:SSP0_IRQHandler	16	static

@@ -1,0 +1,2 @@
+FreeRTOSStatTick.c:9:6:vConfigureTimerForRunTimeStats	16	static
+FreeRTOSStatTick.c:24:10:ulGetStatTimerVal	8	static

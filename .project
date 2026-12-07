@@ -1,9 +1,11 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <projectDescription>
-	<name>FinalProject</name>
+	<name>ProjectESE3102</name>
 	<comment></comment>
 	<projects>
 		<project>CMSIS_CORE_LPC11xx</project>
+		<project>LibPrjESE3102</project>
+		<project>ProjectLib</project>
 	</projects>
 	<buildSpec>
 		<buildCommand>
