@@ -15,33 +15,19 @@
 #include <string.h> // For streln
 #include <stdbool.h>
 
-//#include "test.h"
-
-/*
-#ifdef TEST_PROJECT
-int main(void) {
-	main_test();
-
-	return 0;
-}
-
-#define main __main_testing__
-#endif // TEST_PROJECT
-*/
-
-//This is Vdd/2^7. Relevant to MCP4131
+// This is Vdd/2^7. Relevant to MCP4131
 #define DIG_POT_QUANTUM	(3.08/128)
 
 // TODO: insert other include files here
-//These are hooks defined below as simple traps
+// These are hooks defined below as simple traps
 void vApplicationMallocFailedHook(void);
 void vApplicationStackOverflowHook(TaskHandle_t xTask, char *pcTaskName);
 unsigned ulGetStatTimerVal(void);
 
 // TODO: insert other definitions and declarations here
-//These are declarations of the tasks (which are C functions)
-//NB: Names of tasks can be anything you want but..
-//..they usually start with a “v” in freeRTOS
+// These are declarations of the tasks (which are C functions)
+// NB: Names of tasks can be anything you want but..
+// ..they usually start with a “v” in freeRTOS
 void vDataRxedTask(void*);
 void vDataTxedTask(void*);
 void vDataLogTask(void*);
@@ -147,15 +133,15 @@ int main(void) {
 }
 
 
-//FOLLOWING IS THE DEFINITION OF THE TASKS
-//TASK 1
-//Data Logging task -- Runs every 3ms
+// FOLLOWING IS THE DEFINITION OF THE TASKS
+// TASK 1
+// Data Logging task -- Runs every 3ms
 // Make sure ADC is only accessed by obe task, mutex maybe??
 //
 void vDataLogTask(void* pvParam) {
 	configASSERT(((uint32_t ) pvParam) == 1);
 
-//Define local variables
+// Define local variables
 // For delay
 	TickType_t xLastWakeTime;
 	const TickType_t xPeriod = pdMS_TO_TICKS(3); // Simply converts ms into ticks
@@ -201,9 +187,9 @@ void vDataLogTask(void* pvParam) {
 
 				}
 				idx_sample++;
-		}else{
-			missed_samples++; // Samples we didnt take bcs mutex was busy
-		}
+			}else{
+				missed_samples++; // Samples we didnt take bcs mutex was busy
+			}
 		}
 	}
 	vTaskDelete( NULL);
@@ -298,10 +284,6 @@ void vDataTxedTask(void* pvParam) {
 			}
 
 		}
-
-
-
-
 
 		//Once notified by the data logging task, dispatch the..
 		//..logged data to the UART to be transmitted
