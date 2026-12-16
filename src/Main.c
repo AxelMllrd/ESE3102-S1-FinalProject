@@ -9,9 +9,11 @@
 #include "math.h"
 #include "stdio.h"
 #include "UARTLibrary.h"
+#include "semphr.h"
 #include "SPILibrary.h"
 #include "ADCLibrary.h"
 #include <string.h> // For streln
+#include <stdbool.h>
 
 //#include "test.h"
 
@@ -52,11 +54,19 @@ extern uint8_t FreeRTOSDebugConfig[]; //Dummy
 //Array required to generate task statistics
 char ptrTaskList[200];
 
+// Number of samples
+#define LOG_SAMPLE_COUNT 600 // 1.8s of logging at 3ms intervals
+//For sampling
+float log_data[LOG_SAMPLE_COUNT];
+
 //Task handles (pointers to task-related structures)
 TaskHandle_t xDataRxedTaskHandle = NULL;
 TaskHandle_t xDataTxedTaskHandle = NULL;
 TaskHandle_t xDataLogTaskHandle = NULL;
 TaskHandle_t xControlTaskHandle = NULL;
+
+// Mutex for adc
+SemaphoreHandle_t xADCMutex = NULL;
 
 //volatile float adc_val = 0; // To test adc by itself
 
@@ -110,6 +120,7 @@ int main(void) {
 	}
 
 //Create the tasks here using the function “xTaskCreate()”
+ * xADCMutex = xSemaphoreCreateMutex();
 	//Configure UART
 	//Configure SPI
 	//Configure ADC
@@ -139,27 +150,66 @@ int main(void) {
 //FOLLOWING IS THE DEFINITION OF THE TASKS
 //TASK 1
 //Data Logging task -- Runs every 3ms
+// Make sure ADC is only accessed by obe task, mutex maybe??
+//
 void vDataLogTask(void* pvParam) {
 	configASSERT(((uint32_t ) pvParam) == 1);
 
 //Define local variables
+// For delay
+	TickType_t xLastWakeTime;
+	const TickType_t xPeriod = pdMS_TO_TICKS(3); // Simply converts ms into ticks
+	xLastWakeTime = xTaskGetTickCount(); // Current tick count. Only time you write to xLast.. then it's updated automatically
+	// xLast is the time the task starts being unblocked
 
-//Infinite loop here
+	//For being notified
+	uint32_t xEvent;
+	bool log_active = false;
+	unsigned idx_sample = 0;
+	float adc_val = 0; // Match return value of function
+
+	unsigned missed_samples = 0;
+
+
+
 	while (1) {
 
 		// Block task for precisely 3ms (consider: vTaskDelayUntil())
+		vTaskDelayUntil(&xLastWakeTime, xPeriod);
 
-		//If Vin has changed (this must be signalled by the UART data..
-		//.. receive function), start logging Vout values until..
-		//..an appropriate time later
+		xEvent = ulTaskNotifyTake(pdTRUE, 0); // Returns how many notifications we received
+		// ... cant delay bcs this task is periodic, hence 0
 
-		//Whenever a certain number of Vout values have been logged and..
-		//..buffered, “notify” (i.e., unblock) the UART data transmit task..
-		//.. (consider xTaskNotifyGive() function)
+		if(xEvent != 0){
+			// If we were notified at least once
+			missed_samples = 0;
+			log_active = true;
+			idx_sample = 0;
+
+		}
+		if(log_active == true){
+			if(xSemaphoreTake(xADCMutex, pdMS_TO_TICKS(1)) == pdTRUE){
+
+				adc_val = grabAnADConversion(); // Grab one voltage value
+
+				xSemaphoreGive(xADCMutex); // Give back Mutex, VIMP
+				log_data[idx_sample] = adc_val;
+
+				if(idx_sample == LOG_SAMPLE_COUNT-1){
+					log_active = false;
+					xTaskNotifyGive(xDataTxedTaskHandle);
+
+				}
+				idx_sample++;
+		}else{
+			missed_samples++; // Samples we didnt take bcs mutex was busy
+		}
+		}
 	}
-	//Include this. Might be used by scheduler
 	vTaskDelete( NULL);
 }
+
+
 //TASK 2
 //Control task -- Runs every 10ms
 void vControlTask(void* pvParam) {
@@ -194,6 +244,7 @@ void vDataRxedTask(void* pvParam) {
 		//This task should suspends itself and is re-animated..
 		//.. by the UART ISR when data is received
 
+
 		//grab the received data from the UART buffer..
 		//..(which should be a Vin value)
 
@@ -210,12 +261,46 @@ void vDataTxedTask(void* pvParam) {
 	configASSERT(((uint32_t ) pvParam) == 1);
 
 	//Define local variables here
-	//Infinite loop goes here
+	uint32_t xLogEvent = 0;
+	uint32_t LogSampleVal = 0;
+	char LogTxBuffer[297]; // Buffer 99 voltages at a time (3*99)
+	unsigned TxBufferIdx = 0;
+
 	while (1) {
 
-		//Wait indefinitely to be “notified” i.e. unblocked..
-		//..(consider the “ulTaskNotifyTake()” freeRTOS function)..
-		//..by the data logging task when enough data has been collected
+		xLogEvent = ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
+
+		if(xLogEvent != 0){
+			// Log data is ready to be transmitted
+			for(unsigned ii=0; ii < LOG_SAMPLE_COUNT; ii++){
+				LogSampleVal = roundf(100 * log_data[ii]); // to switch it to int without losing dec places
+				char hundreds = LogSampleVal / 100 +'0'; // eg 215, here i have 2 but as a character (asci)
+				char tens = (LogSampleVal / 10) % 10 +'0';
+				char ones = LogSampleVal%10 + '0';
+
+				//Store in buffer
+				LogTxBuffer[TxBufferIdx++] = hundreds;
+				LogTxBuffer[TxBufferIdx++] = tens;
+				LogTxBuffer[TxBufferIdx++] = ones;
+
+				if(TxBufferIdx == 297){
+					UART_InitDataTrans(LogTxBuffer, TxBufferIdx);
+					vTaskSuspend(NULL);
+					TxBufferIdx = 0;
+				}
+
+			}
+			if(TxBufferIdx != 0){
+				UART_InitDataTrans(LogTxBuffer, TxBufferIdx);
+				vTaskSuspend(NULL);
+				TxBufferIdx = 0;
+			}
+
+		}
+
+
+
+
 
 		//Once notified by the data logging task, dispatch the..
 		//..logged data to the UART to be transmitted

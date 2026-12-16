@@ -4,6 +4,8 @@
 
 #include "ADCLibrary.h"
 
+volatile uint32_t rx_volt_flag = 0;
+
 //ADC Function
 void ConfigADC(void)
 {
@@ -38,6 +40,7 @@ float grabAnADConversion(void)
 	LPC_ADC->CR &= ~(7u<<24);
 	LPC_ADC->CR |= (1u<<24);
 	while(!((LPC_ADC->GDR)&(1u<<31))); //Block till conversion is complete
+	rx_volt_flag = 1; // Voltage logged
 	DigVal = (((LPC_ADC->GDR)&(0x3FFu<<6))>>6);
 	Vin = (3.3f/1024.f)*(float)DigVal;
 	return Vin;
