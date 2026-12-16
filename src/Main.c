@@ -273,7 +273,8 @@ void vDataTxedTask(void* pvParam) {
 		if(xLogEvent != 0){
 			// Log data is ready to be transmitted
 			for(unsigned ii=0; ii < LOG_SAMPLE_COUNT; ii++){
-				LogSampleVal = roundf(100 * log_data[ii]); // to switch it to int without losing dec places
+
+				LogSampleVal = (uint32_t)(100.0f * log_data[ii] + 0.5f);; // to switch it to int without losing dec places
 				char hundreds = LogSampleVal / 100 +'0'; // eg 215, here i have 2 but as a character (asci)
 				char tens = (LogSampleVal / 10) % 10 +'0';
 				char ones = LogSampleVal%10 + '0';
