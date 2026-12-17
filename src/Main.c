@@ -268,29 +268,30 @@ void vDataRxedTask(void* pvParam) {
 		//This task should suspends itself and is re-animated..
 		//.. by the UART ISR when data is received
 		ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
-		RxBufferPtr = UART_GrabRxedData(&NoBytesRxed);
+
 		//grab the received data from the UART buffer..
 		//..(which should be a Vin value)
+		RxBufferPtr = UART_GrabRxedData(&NoBytesRxed);
 
+		// copy data
 		volatile char buffer[16];
+		unsigned temp = 0;
 		for (int i = 0; i < NoBytesRxed && i < 16; i++){
+			char c = RxBufferPtr[i];
+			buffer[i] = c;
 
-			buffer[i] = RxBufferPtr[i];
-		}
-		if (NoBytesRxed != 4) {
-			Vin = 0.0f;
-		} else {
-			//Parse the received data to formulate a float..
-			//..(ex 125-> 1.25v). Be sure not to exceed Vdd
-			unsigned utemp = ((char)RxBufferPtr[2] - '0') +
-				        10 * ((char)RxBufferPtr[1] - '0') +
-				       100 * ((char)RxBufferPtr[0] - '0');
-			float ftemp = (float)utemp / 100.f;
+			if (c == '\n' || c == '\r' || c == '\0') break;
 
-			if (ftemp > 3.3f) ftemp = 3.3f;
-			else if (ftemp < 0.0f) ftemp = 0.0f;
-			Vin = ftemp;
+			if (c < '0' || c > '9') {
+				temp = 0;
+				break;
+			}
+
+			temp = 10 * temp + c - '0';
 		}
+
+		if (temp > 330) temp = 330;
+		Vin = (float)temp / 100.f;
 
 		// Notify vDataLogTask
 		xTaskNotifyGive(xDataLogTaskHandle);
