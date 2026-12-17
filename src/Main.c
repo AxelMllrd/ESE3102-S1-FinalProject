@@ -57,7 +57,7 @@ SemaphoreHandle_t xADCMutex = NULL;
 //volatile float adc_val = 0; // To test adc by itself
 volatile float Vin = 0.0f;
 
-//----------- TEST UART TASK FOR UART----------
+/*
 void vTestUartTask(void *pvParam) {
 	// Required data to be passed to UART_InitDataTrans
     unsigned NoBytesRxed; // Number of bytes
@@ -72,15 +72,13 @@ void vTestUartTask(void *pvParam) {
         UART_InitDataTrans((char *)RxBufferPtr, NoBytesRxed); // Initiate data trasnfer
     }
 }
+*/
 
 //----------- main----------
 
 int main(void) {
 
-	UART_ConfigUART();
 
-	ConfigSPI();
-	ConfigADC();
 
 	//xTaskCreate(vTestUartTask, "UART_Test", 256, NULL, 1, &xDataRxedTaskHandle);
 
@@ -98,10 +96,10 @@ int main(void) {
 
 
 	//Status variables initiated during task creation
-	BaseType_t xStatusDataRxedTask;
-	BaseType_t xStatusDataTxedTask;
-	BaseType_t xStatusDataLogTask;
-	BaseType_t xStatusControlTask;
+	BaseType_t xStatusDataRxedTask = pdPASS;
+	BaseType_t xStatusDataTxedTask = pdPASS;
+	BaseType_t xStatusDataLogTask = pdPASS;
+	BaseType_t xStatusControlTask = pdPASS;
 
 	//Leave this here
 	if (FreeRTOSDebugConfig[0] == 0) { //dummy
@@ -110,10 +108,18 @@ int main(void) {
 	}
 
 //Create the tasks here using the function “xTaskCreate()”
-   xADCMutex = xSemaphoreCreateMutex();
-	//Configure UART
-	//Configure SPI
-	//Configure ADC
+	//xTaskCreate(vDataLogTask, "vDataLogTask", 100, (void*) 1, 2, &xDataLogTaskHandle);
+	xTaskCreate(vControlTask, "vControlTask", 300, (void*) 1, 3, &xControlTaskHandle);
+	xTaskCreate(vDataRxedTask, "vDataRxedTask", 100, (void*) 1, 4, &xDataRxedTaskHandle);
+	//xTaskCreate(vDataTxedTask, "vDataTxedTask", 100, (void*) 1, 1, &xDataTxedTaskHandle);
+
+
+    xADCMutex = xSemaphoreCreateMutex();
+
+   	UART_ConfigUART();
+
+   	ConfigSPI();
+   	ConfigADC();
 
  	//Leave these here
 	vTaskGetRunTimeStats(ptrTaskList);	//Enable Statistics
@@ -262,11 +268,16 @@ void vDataRxedTask(void* pvParam) {
 		//This task should suspends itself and is re-animated..
 		//.. by the UART ISR when data is received
 		ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
-
+		RxBufferPtr = UART_GrabRxedData(&NoBytesRxed);
 		//grab the received data from the UART buffer..
 		//..(which should be a Vin value)
-		RxBufferPtr = UART_GrabRxedData(&NoBytesRxed);
-		if (NoBytesRxed != 3) {
+
+		volatile char buffer[16];
+		for (int i = 0; i < NoBytesRxed && i < 16; i++){
+
+			buffer[i] = RxBufferPtr[i];
+		}
+		if (NoBytesRxed != 4) {
 			Vin = 0.0f;
 		} else {
 			//Parse the received data to formulate a float..
