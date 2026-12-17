@@ -254,9 +254,6 @@ void vDataRxedTask(void* pvParam) {
 	unsigned NoBytesRxed;
 	const unsigned char *RxBufferPtr;
 
-	//char RxMessage[16];
-	float Vin = 0.0f;
-
 	//infinite loop
 	while (1) {
 
