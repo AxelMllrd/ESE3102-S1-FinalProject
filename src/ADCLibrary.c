@@ -15,6 +15,9 @@ void ConfigADC(void)
 	LPC_IOCON->R_PIO0_11 |= 2u; //AD0 function
 	LPC_IOCON->R_PIO0_11 &= ~(1u<<7); //Analogue mode enabled
 
+	// Bcs we are getting 0.6 V at 000 input
+	LPC_IOCON->R_PIO0_11 &= ~(3u<<3); // Disable internal pull-up/pull-down resistors
+
 	//Enable ADC peripheral clock
 	LPC_SYSCON->SYSAHBCLKCTRL |= (1u<<13); //ADC enabled
 

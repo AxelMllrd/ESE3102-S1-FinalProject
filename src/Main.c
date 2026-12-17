@@ -16,7 +16,7 @@
 #include <stdbool.h>
 
 // This is Vdd/2^7. Relevant to MCP4131
-#define DIG_POT_QUANTUM	(3.08/128)
+#define DIG_POT_QUANTUM	(3.3/128)
 
 // TODO: insert other include files here
 // These are hooks defined below as simple traps
@@ -41,7 +41,7 @@ extern uint8_t FreeRTOSDebugConfig[]; //Dummy
 char ptrTaskList[200];
 
 // Number of samples
-#define LOG_SAMPLE_COUNT 600 // 1.8s of logging at 3ms intervals
+#define LOG_SAMPLE_COUNT 9 //600 // 1.8s of logging at 3ms intervals
 //For sampling
 float log_data[LOG_SAMPLE_COUNT];
 
@@ -108,10 +108,10 @@ int main(void) {
 	}
 
 //Create the tasks here using the function “xTaskCreate()”
-	//xTaskCreate(vDataLogTask, "vDataLogTask", 100, (void*) 1, 2, &xDataLogTaskHandle);
+	xTaskCreate(vDataLogTask, "vDataLogTask", 100, (void*) 1, 2, &xDataLogTaskHandle);
 	xTaskCreate(vControlTask, "vControlTask", 300, (void*) 1, 3, &xControlTaskHandle);
 	xTaskCreate(vDataRxedTask, "vDataRxedTask", 100, (void*) 1, 4, &xDataRxedTaskHandle);
-	//xTaskCreate(vDataTxedTask, "vDataTxedTask", 100, (void*) 1, 1, &xDataTxedTaskHandle);
+	xTaskCreate(vDataTxedTask, "vDataTxedTask", 350, (void*) 1, 1, &xDataTxedTaskHandle);
 
 
     xADCMutex = xSemaphoreCreateMutex();
@@ -195,7 +195,7 @@ void vDataLogTask(void* pvParam) {
 					xTaskNotifyGive(xDataTxedTaskHandle);
 
 				}
-				idx_sample++;
+				else idx_sample++;
 			}else{
 				missed_samples++; // Samples we didnt take bcs mutex was busy
 			}
@@ -217,8 +217,8 @@ void vControlTask(void* pvParam) {
 
 	float Vout = 0.0f;
 	float error = 0.0f;
-	float Kp = 0.5f, wiper_position = 0.0f; // Define Kp
-	unsigned command = 0;
+	float  Kp = 1.0f / DIG_POT_QUANTUM, wiper_position = 64.f; // Define Kp
+	unsigned short command = 0;
 
 	//Infinite loop here
 	while (1) {
@@ -236,14 +236,15 @@ void vControlTask(void* pvParam) {
 		error = Vin - Vout;
 
 		// Control the wiper position of the MCP4131
-		wiper_position += Kp * error;
+		wiper_position -= Kp * error;
 
 		// Limit wiper position
 		if (wiper_position > 128.0f) wiper_position = 128.0f;
 		if (wiper_position < 0.0f) wiper_position = 0.0f;
 
-		// Convert to integer
+		// Convert to unsigned short
 		command = WRITE_WIPER_COMMAND_DATA((unsigned short)wiper_position);
+
 
 		// Send command to MCP4131
 		initSPITrans(&command, 2, 16);
@@ -261,21 +262,24 @@ void vDataRxedTask(void* pvParam) {
 	//Define local variables here
 	unsigned NoBytesRxed;
 	const unsigned char *RxBufferPtr;
+	volatile char buffer[16];
+	unsigned temp = 0;
 
 	//infinite loop
 	while (1) {
 
 		//This task should suspends itself and is re-animated..
 		//.. by the UART ISR when data is received
-		ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
+		//ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
+
+		vTaskSuspend(NULL); // This is what UART sends and hence expects this
 
 		//grab the received data from the UART buffer..
 		//..(which should be a Vin value)
 		RxBufferPtr = UART_GrabRxedData(&NoBytesRxed);
 
 		// copy data
-		volatile char buffer[16];
-		unsigned temp = 0;
+		temp = 0;
 		for (int i = 0; i < NoBytesRxed && i < 16; i++){
 			char c = RxBufferPtr[i];
 			buffer[i] = c;

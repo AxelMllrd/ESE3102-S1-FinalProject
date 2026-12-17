@@ -98,7 +98,7 @@ void ConfigSPI(void)
 
 	//Set SCK0 frequency
 	LPC_SSP0->CR0 &= ~(0xFFu<<8); //SCR = 0 (default)
-	LPC_SSP0->CPSR = 8u;//240u; //SCR = 0 => clock = 48MHz/(8x(0+1)) = 6MHz -- must be even
+	LPC_SSP0->CPSR = 240u;//8u or240u; //SCR = 0 => clock = 48MHz/(8x(0+1)) = 6MHz -- must be even
 
 	//Enable intr events in peripheral
 	LPC_SSP0->IMSC |= 0x07u;//Rx overrun, Rx FIFO half full - Tx FIFO half empty ebaled later on
