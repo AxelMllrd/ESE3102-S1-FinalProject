@@ -79,11 +79,14 @@ int main(void) {
 
 	UART_ConfigUART();
 
-	xTaskCreate(vTestUartTask, "UART_Test", 256, NULL, 1, &xDataRxedTaskHandle);
+	ConfigSPI();
+	ConfigADC();
 
-	vTaskStartScheduler(); //Start Scheduler
+	//xTaskCreate(vTestUartTask, "UART_Test", 256, NULL, 1, &xDataRxedTaskHandle);
 
-	while (1);
+	//vTaskStartScheduler(); //Start Scheduler
+
+	//while (1);
 
 /* TESTING ADC ALONE
 	ConfigADC();
@@ -93,26 +96,26 @@ int main(void) {
 
 */
 
-/*
-//Status variables initiated during task creation
+
+	//Status variables initiated during task creation
 	BaseType_t xStatusDataRxedTask;
 	BaseType_t xStatusDataTxedTask;
 	BaseType_t xStatusDataLogTask;
 	BaseType_t xStatusControlTask;
 
-//Leave this here
+	//Leave this here
 	if (FreeRTOSDebugConfig[0] == 0) { //dummy
 		for (;;)
 			; //dummy
 	}
 
 //Create the tasks here using the function “xTaskCreate()”
- * xADCMutex = xSemaphoreCreateMutex();
+   xADCMutex = xSemaphoreCreateMutex();
 	//Configure UART
 	//Configure SPI
 	//Configure ADC
 
-//Leave these here
+ 	//Leave these here
 	vTaskGetRunTimeStats(ptrTaskList);	//Enable Statistics
 	vTaskStartScheduler(); //Kick-off scheduler
 
@@ -128,7 +131,6 @@ int main(void) {
 
 	if (xStatusControlTask == pdPASS)
 		vTaskDelete(xControlTaskHandle); // The task was created.  Use the task's handle to delete the task.
-		*/
 
 	return 0;
 }
