@@ -55,6 +55,7 @@ TaskHandle_t xControlTaskHandle = NULL;
 SemaphoreHandle_t xADCMutex = NULL;
 
 //volatile float adc_val = 0; // To test adc by itself
+volatile float Vin = 0.0f;
 
 //----------- TEST UART TASK FOR UART----------
 void vTestUartTask(void *pvParam) {
@@ -203,14 +204,41 @@ void vControlTask(void* pvParam) {
 	configASSERT(((uint32_t ) pvParam) == 1);
 
 	//Define local variables
+	TickType_t xLastWakeTime = xTaskGetTickCount();
+	const TickType_t xPeriod = pdMS_TO_TICKS(10);
+
+	float Vout = 0.0f;
+	float error = 0.0f;
+	float Kp = 0.5f, wiper_position = 0.0f; // Define Kp
+	unsigned command = 0;
 
 	//Infinite loop here
 	while (1) {
 		// Block task for precisely 10ms (consider: vTaskDelayUntil())
+		vTaskDelayUntil(&xLastWakeTime, xPeriod);
 
-		//When it unblocks, sample Vout and calculate the error
+		// When it unblocks, sample Vout and..
+		if (xSemaphoreTake(xADCMutex, pdMS_TO_TICKS(1)) == pdTRUE) {
+			Vout = grabAnADConversion();
+			xSemaphoreGive(xADCMutex);
+		}
+		else continue;
 
-		//Control the wiper position of the MCP4131
+		// ..calculate the error
+		error = Vin - Vout;
+
+		// Control the wiper position of the MCP4131
+		wiper_position += Kp * error;
+
+		// Limit wiper position
+		if (wiper_position > 128.0f) wiper_position = 128.0f;
+		if (wiper_position < 0.0f) wiper_position = 0.0f;
+
+		// Convert to integer
+		command = WRITE_WIPER_COMMAND_DATA((unsigned short)wiper_position);
+
+		// Send command to MCP4131
+		initSPITrans(&command, 2, 16);
 	}
 
 	vTaskDelete( NULL);
@@ -223,19 +251,39 @@ void vDataRxedTask(void* pvParam) {
 	configASSERT(((uint32_t ) pvParam) == 1);
 
 	//Define local variables here
+	unsigned NoBytesRxed;
+	const unsigned char *RxBufferPtr;
+
+	//char RxMessage[16];
+	float Vin = 0.0f;
 
 	//infinite loop
 	while (1) {
 
 		//This task should suspends itself and is re-animated..
 		//.. by the UART ISR when data is received
-
+		ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
 
 		//grab the received data from the UART buffer..
 		//..(which should be a Vin value)
+		RxBufferPtr = UART_GrabRxedData(&NoBytesRxed);
+		if (NoBytesRxed != 3) {
+			Vin = 0.0f;
+		} else {
+			//Parse the received data to formulate a float..
+			//..(ex 125-> 1.25v). Be sure not to exceed Vdd
+			unsigned utemp = ((char)RxBufferPtr[2] - '0') +
+				        10 * ((char)RxBufferPtr[1] - '0') +
+				       100 * ((char)RxBufferPtr[0] - '0');
+			float ftemp = (float)utemp / 100.f;
 
-		//Parse the received data to formulate a float..
-		//..(ex 125-> 1.25v). Be sure not to exceed Vdd
+			if (ftemp > 3.3f) ftemp = 3.3f;
+			else if (ftemp < 0.0f) ftemp = 0.0f;
+			Vin = ftemp;
+		}
+
+		// Notify vDataLogTask
+		xTaskNotifyGive(xDataLogTaskHandle);
 	}
 	//Include this. Might be used by scheduler
 	vTaskDelete( NULL);
