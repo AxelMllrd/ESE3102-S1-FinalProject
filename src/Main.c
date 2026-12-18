@@ -332,6 +332,7 @@ void vDataTxedTask(void* pvParam) {
 				LogTxBuffer[TxBufferIdx++] = hundreds;
 				LogTxBuffer[TxBufferIdx++] = tens;
 				LogTxBuffer[TxBufferIdx++] = ones;
+				LogTxBuffer[TxBufferIdx++] = ' ';
 
 				if(TxBufferIdx == 297){
 					UART_InitDataTrans(LogTxBuffer, TxBufferIdx);
