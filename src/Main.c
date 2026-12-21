@@ -13,7 +13,6 @@
 #include "SPILibrary.h"
 #include "ADCLibrary.h"
 #include <string.h> // For streln
-#include <stdbool.h>
 
 // This is Vdd/2^7. Relevant to MCP4131
 #define DIG_POT_QUANTUM	(3.3/128)
@@ -159,7 +158,7 @@ void vDataLogTask(void* pvParam) {
 
 	//For being notified
 	uint32_t xEvent;
-	bool log_active = false;
+	unsigned log_active = 0;
 	unsigned idx_sample = 0;
 	float adc_val = 0; // Match return value of function
 
@@ -178,11 +177,11 @@ void vDataLogTask(void* pvParam) {
 		if(xEvent != 0){
 			// If we were notified at least once
 			missed_samples = 0;
-			log_active = true;
+			log_active = 1;
 			idx_sample = 0;
 
 		}
-		if(log_active == true){
+		if(log_active == 1){
 			if(xSemaphoreTake(xADCMutex, pdMS_TO_TICKS(1)) == pdTRUE){
 
 				adc_val = grabAnADConversion(); // Grab one voltage value
@@ -191,7 +190,7 @@ void vDataLogTask(void* pvParam) {
 				log_data[idx_sample] = adc_val;
 
 				if(idx_sample == LOG_SAMPLE_COUNT-1){
-					log_active = false;
+					log_active = 0;
 					xTaskNotifyGive(xDataTxedTaskHandle);
 
 				}
