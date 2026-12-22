@@ -1,7 +1,7 @@
 /*
 ===============================================================================
  Name        : Main.c
- Author      : Paul Zammit (edited by Basel Mohamed and Axel Mollard)
+ Author      : Basel Mohamed and Axel Mollard (basis provided by Paul Zammit)
  Decription  : Testing of whole system and FreeRTOS Tasks
 ===============================================================================
 */
