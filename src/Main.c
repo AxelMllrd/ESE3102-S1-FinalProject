@@ -1,3 +1,11 @@
+/*
+===============================================================================
+ Name        : Main.c
+ Author      : Paul Zammit (edited by Basel Mohamed and Axel Mollard)
+ Decription  : Testing of whole system and FreeRTOS Tasks
+===============================================================================
+*/
+
 #ifdef __USE_CMSIS
 #include "LPC11xx.h"
 #endif

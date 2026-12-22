@@ -24,7 +24,7 @@ unsigned SPI_idxRxBuffer =0;
 int main(void) {
 
 	// Local Variables
-	unsigned char CDat = INC_WIPER_COMMAND_DATA; // Step = 3.08/(2^7) = 0.0240625V
+	unsigned char CDat = INC_WIPER_COMMAND_DATA; // Step = 3.3/(2^7) ≈ 0.02578
 	unsigned short SDat = WRITE_WIPER_COMMAND_DATA(0x000);
 
 	// Configure SPI
