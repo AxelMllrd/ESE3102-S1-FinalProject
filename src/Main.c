@@ -220,8 +220,9 @@ void vControlTask(void* pvParam) {
 	const TickType_t xPeriod = pdMS_TO_TICKS(10);
 	float Vout = 0.0f;
 	float error = 0.0f;
-	float  Kp = 1.0f / DIG_POT_QUANTUM, wiper_position = 64.f; // Kp converts the voltage error into the corresponding number of wiper steps
-	unsigned short command = 0; // Initialise the wiper position to mid-scale
+	float  Kp = 1.0f DIG_POT_QUANTUM, wiper_position = 64.f; // Kp converts the voltage error into the corresponding number of wiper steps
+															 // Initialise the wiper position to mid-scale
+	unsigned short command = 0; 
 
 
 	//Infinite loop here
