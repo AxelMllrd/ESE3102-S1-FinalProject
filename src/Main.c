@@ -81,19 +81,17 @@ void vTestUartTask(void *pvParam) {
 }
 */
 
-//----------- main----------
+//****************************** MAIN ******************************
 
 int main(void) {
 
-
+/* TESTING UART BY ITSELF
 
 	//xTaskCreate(vTestUartTask, "UART_Test", 256, NULL, 1, &xDataRxedTaskHandle);
-
 	//vTaskStartScheduler(); //Start Scheduler
-
 	//while (1);
-
-/* TESTING ADC ALONE
+*/ 
+/* TESTING ADC BY ITSELF
 	ConfigADC();
 	while(1){
 		adc_val = grabAnADConversion();
@@ -101,38 +99,37 @@ int main(void) {
 
 */
 
-
-	//Status variables initiated during task creation
+	// Status variables initiated during task creation
 	BaseType_t xStatusDataRxedTask = pdPASS;
 	BaseType_t xStatusDataTxedTask = pdPASS;
 	BaseType_t xStatusDataLogTask = pdPASS;
 	BaseType_t xStatusControlTask = pdPASS;
 
-	//Leave this here
+	// Leave this here
 	if (FreeRTOSDebugConfig[0] == 0) { //dummy
 		for (;;)
 			; //dummy
 	}
 
-//Create the tasks here using the function “xTaskCreate()”
+	// Create the tasks here using the function “xTaskCreate()”
 	xTaskCreate(vDataLogTask, "vDataLogTask", 100, (void*) 1, 2, &xDataLogTaskHandle);
 	xTaskCreate(vControlTask, "vControlTask", 300, (void*) 1, 3, &xControlTaskHandle);
 	xTaskCreate(vDataRxedTask, "vDataRxedTask", 100, (void*) 1, 4, &xDataRxedTaskHandle);
 	xTaskCreate(vDataTxedTask, "vDataTxedTask", 350, (void*) 1, 1, &xDataTxedTaskHandle);
 
 
-    xADCMutex = xSemaphoreCreateMutex();
+    xADCMutex = xSemaphoreCreateMutex(); // Create MUTEX for the ADC to be used by control OR data log task
 
+	// Configure UART, SPI, and ADC
    	UART_ConfigUART();
-
    	ConfigSPI();
    	ConfigADC();
 
- 	//Leave these here
+ 	// Leave these here
 	vTaskGetRunTimeStats(ptrTaskList);	//Enable Statistics
 	vTaskStartScheduler(); //Kick-off scheduler
 
-	//Leave these here
+	// Leave these here
 	if (xStatusDataRxedTask == pdPASS)
 		vTaskDelete(xDataRxedTaskHandle); // The task was created.  Use the task's handle to delete the task.
 
@@ -212,44 +209,46 @@ void vDataLogTask(void* pvParam) {
 }
 
 
-//TASK 2
-//Control task -- Runs every 10ms
+// TASK 2
+// Control task -- Runs every 10ms
 void vControlTask(void* pvParam) {
-
+	// Verify the parameter passed during task creation
 	configASSERT(((uint32_t ) pvParam) == 1);
 
-	//Define local variables
+	// Define local variables
 	TickType_t xLastWakeTime = xTaskGetTickCount();
 	const TickType_t xPeriod = pdMS_TO_TICKS(10);
-
 	float Vout = 0.0f;
 	float error = 0.0f;
-	float  Kp = 1.0f / DIG_POT_QUANTUM, wiper_position = 64.f; // Define Kp
-	unsigned short command = 0;
+	float  Kp = 1.0f / DIG_POT_QUANTUM, wiper_position = 64.f; // Kp converts the voltage error into the corresponding number of wiper steps
+	unsigned short command = 0; // Initialise the wiper position to mid-scale
+
 
 	//Infinite loop here
 	while (1) {
-		// Block task for precisely 10ms (consider: vTaskDelayUntil())
+
+		// Block until the next scheduled execution to maintain a 10 ms period
 		vTaskDelayUntil(&xLastWakeTime, xPeriod);
 
-		// When it unblocks, sample Vout and..
+		// Obtain the ADC mutex, shared with the Data Logging task
 		if (xSemaphoreTake(xADCMutex, pdMS_TO_TICKS(1)) == pdTRUE) {
 			Vout = grabAnADConversion();
-			xSemaphoreGive(xADCMutex);
+			xSemaphoreGive(xADCMutex); // Release the ADC mutex
 		}
-		else continue;
+		else continue; // Skip this iteration if the mutex could not be obtained
 
-		// ..calculate the error
+		// Calculate the error between the reference (from grabAnADConversion function) and measured output voltages
 		error = Vin - Vout;
 
-		// Control the wiper position of the MCP4131
+		// Update the wiper position. Given the potentiometer connections (P0A to gnd and P0B to Vdd), ...
+		// ... decreasing the wiper position increases the output voltage
 		wiper_position -= Kp * error;
 
-		// Limit wiper position
+		// Limit wiper position to the physical range of the MCP4131 (2^7)
 		if (wiper_position > 128.0f) wiper_position = 128.0f;
 		if (wiper_position < 0.0f) wiper_position = 0.0f;
 
-		// Convert to unsigned short
+		// Truncate the wiper position to an integer short and combine it with the write instruction
 		command = WRITE_WIPER_COMMAND_DATA((unsigned short)wiper_position);
 
 
@@ -260,10 +259,10 @@ void vControlTask(void* pvParam) {
 	vTaskDelete( NULL);
 }
 
-//TASK 3
-//Task runs when data has been received
+// TASK 3
+// Task runs when data has been received via UART
 void vDataRxedTask(void* pvParam) {
-	//Line required by scheduler
+	// Verify the parameter passed during task creation
 	configASSERT(((uint32_t ) pvParam) == 1);
 
 	//Define local variables here
@@ -272,42 +271,43 @@ void vDataRxedTask(void* pvParam) {
 	volatile char buffer[16];
 	unsigned temp = 0;
 
-	//infinite loop
 	while (1) {
 
-		//This task should suspends itself and is re-animated..
-		//.. by the UART ISR when data is received
-		//ulTaskNotifyTake(pdTRUE, portMAX_DELAY);
+		// Suspend the task until resumed by the UART ISR upon reception of data
+		vTaskSuspend(NULL); 
 
-		vTaskSuspend(NULL); // This is what UART sends and hence expects this
-
-		//grab the received data from the UART buffer..
-		//..(which should be a Vin value)
+		// Obtain a pointer to the received data and the number of bytes received
 		RxBufferPtr = UART_GrabRxedData(&NoBytesRxed);
 
-		// copy data
+		// Copy and process the received characters (maximum of 16 bytes)
+		// Note that the voltage is sent as a three-digit number (000-330)
 		temp = 0;
 		for (int i = 0; i < NoBytesRxed && i < 16; i++){
 			char c = RxBufferPtr[i];
 			buffer[i] = c;
 
+			// Stop processing upon reaching a terminating character
 			if (c == '\n' || c == '\r' || c == '\0') break;
 
+			// Reject non-numeric characters and default to 0 V
 			if (c < '0' || c > '9') {
 				temp = 0;
 				break;
 			}
 
+			// Convert successive ASCII digits into a decimal integer
 			temp = 10 * temp + c - '0';
 		}
 
+		// Limit the reference voltage to 3.30 V
 		if (temp > 330) temp = 330;
+		// Convert the three-digit input to a voltage (e.g. 150 -> 1.50 V)
 		Vin = (float)temp / 100.f;
 
-		// Notify vDataLogTask
+		// Notify vDataLogTask to initiate data logging
 		xTaskNotifyGive(xDataLogTaskHandle);
 	}
-	//Include this. Might be used by scheduler
+	// Delete the task should execution ever reach this point (decided by Scheduler)
 	vTaskDelete( NULL);
 }
 
