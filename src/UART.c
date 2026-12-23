@@ -171,7 +171,7 @@ void UART_IRQHandler(void){
 					// Go to Rx data task
 					if (xDataRxedTaskHandle != NULL) { // Make sure the right task called before going
 						xHigherPriorityTaskWoken =
-								xTaskResumeFromISR(xDataRxedTaskHandle);
+							xTaskResumeFromISR(xDataRxedTaskHandle);
 					}
 				} else if (CurrentRxByte != '\n') {
 					if (RxMessageIdx < (UART_RX_BUFFER_SIZE - 1)) { // Makes sure limit isnt exceeded
